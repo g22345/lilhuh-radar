@@ -1,0 +1,96 @@
+{
+  "channels": [
+    {
+      "id": "yt_us_lilhuh",
+      "market": "US",
+      "flag": "🇺🇸",
+      "market_label": "美國・英文",
+      "platform": "youtube",
+      "name": "Lil Huh",
+      "handle": "@LilHuh3D",
+      "channel_id": "UCv6RUME0XYI3ZvckMYbRwXg",
+      "url": "https://www.youtube.com/@LilHuh3D",
+      "status": "active"
+    },
+    {
+      "id": "ig_us_lilhuh",
+      "market": "US",
+      "flag": "🇺🇸",
+      "market_label": "美國・英文",
+      "platform": "instagram",
+      "name": "Lil Huh",
+      "handle": "@lilhuh3d",
+      "url": "https://www.instagram.com/lilhuh3d/",
+      "public_only": true,
+      "status": "active",
+      "note": "美區雲端運作；首條 Reel 預定 12/20 23:19 HKT"
+    },
+    {
+      "id": "yt_es_paco",
+      "market": "ES",
+      "flag": "🇪🇸",
+      "market_label": "美西・西語",
+      "platform": "youtube",
+      "name": "Paco ¿Qué?",
+      "handle": "@PacoQue3D",
+      "channel_id": "UCvC7meroV-q6cZxxwnXaqdw",
+      "url": "https://www.youtube.com/@PacoQue3D",
+      "status": "active"
+    },
+    {
+      "id": "yt_jp_moshimo",
+      "market": "JP",
+      "flag": "🇯🇵",
+      "market_label": "日本・日語",
+      "platform": "youtube",
+      "name": "もしもくん",
+      "handle": "@MoshimoKun3D",
+      "channel_id": "UCceSMMg576usJyOS-zx1Giw",
+      "url": "https://www.youtube.com/@MoshimoKun3D",
+      "status": "active"
+    },
+    {
+      "id": "tt_us_planned",
+      "market": "US",
+      "flag": "🇺🇸",
+      "market_label": "美國・英文",
+      "platform": "tiktok",
+      "name": "Lil Huh (TikTok)",
+      "handle": "待開號",
+      "url": "",
+      "status": "planned",
+      "note": "待美區環境測試後接入"
+    },
+    {
+      "id": "yt_kr_planned",
+      "market": "KR",
+      "flag": "🇰🇷",
+      "market_label": "韓國・韓語",
+      "platform": "youtube",
+      "name": "韓語 IP（第 2 批）",
+      "handle": "待開號",
+      "url": "",
+      "status": "planned",
+      "note": "美／西／日跑順後啟動"
+    }
+  ],
+  "matrix_columns": [
+    { "key": "US_YT", "label": "🇺🇸 YT" },
+    { "key": "US_IG", "label": "🇺🇸 IG" },
+    { "key": "ES_YT", "label": "🇪🇸 YT" },
+    { "key": "JP_YT", "label": "🇯🇵 YT" },
+    { "key": "US_TT", "label": "TikTok" }
+  ],
+  "concept_rules": [
+    { "key": "forehead_lie", "label": "講大話額頭生高", "pattern": "forehead|lied|frente|mentira|おでこ|嘘" },
+    { "key": "alarm_aggressive", "label": "鬧鐘越嚟越狂", "pattern": "alarm|snooze|alarma|目覚まし" },
+    { "key": "phone_heavier", "label": "手機越嚟越重", "pattern": "phone.*heav|teléfono.*pes|スマホ.*重" },
+    { "key": "mega_hotdog", "label": "Costco 巨型熱狗", "pattern": "hot ?dog|perrito|ホットドッグ" },
+    { "key": "no_shower_365", "label": "365 日唔沖涼", "pattern": "shower|bañar|duch|風呂|シャワー" },
+    { "key": "bodybuilders_flight", "label": "100 大隻佬迫飛機", "pattern": "bodybuilder|musculos|avión|筋肉|飛行機" },
+    { "key": "costco_tent", "label": "Costco 帳篷住 365 日", "pattern": "tent|tienda.*costco|テント" },
+    { "key": "kiddie_pool_gators", "label": "兒童泳池養 1000 隻鱷魚", "pattern": "gator|alligator|cocodrilo|ワニ" },
+    { "key": "hold_sneeze_365", "label": "忍乞嗤 365 日", "pattern": "sneeze|estornud|くしゃみ" },
+    { "key": "other_gravity_foot", "label": "其他腦洞實驗", "pattern": "gravity|gravedad|重力|foot|shrink|pie|足|縮" }
+  ]
+}

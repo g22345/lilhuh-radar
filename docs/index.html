@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Lil Huh 全球總控台</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --bg-card: #131a27;
+      --bg-card-2: #182234;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.15);
+      --gray-bg: rgba(148, 163, 184, 0.14);
+      --radius: 16px;
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Noto Sans TC", "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(600px 400px at 15% -10%, rgba(56, 189, 248, 0.10), transparent 60%),
+        radial-gradient(500px 350px at 90% 5%, rgba(129, 140, 248, 0.10), transparent 60%);
+    }
+
+    .num { font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+
+    /* Lock Screen */
+    #lock-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+    .lock-card {
+      width: 100%;
+      max-width: 390px;
+      background: rgba(19, 26, 39, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 32px 24px;
+      backdrop-filter: blur(18px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      text-align: center;
+    }
+    .lock-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+    .lock-title {
+      font-size: 24px;
+      font-weight: 800;
+      margin: 0 0 8px;
+      letter-spacing: -0.02em;
+    }
+    .lock-sub {
+      color: var(--muted);
+      font-size: 13px;
+      margin: 0 0 22px;
+      line-height: 1.5;
+    }
+    .lock-input {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #0d1320;
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+      margin-bottom: 12px;
+      transition: border-color 0.2s;
+    }
+    .lock-input:focus { border-color: var(--accent); }
+    .lock-remember {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 18px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .lock-btn {
+      width: 100%;
+      padding: 13px 16px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s, opacity 0.2s;
+    }
+    .lock-btn:active { transform: scale(0.98); }
+    .lock-btn:disabled { opacity: 0.6; cursor: wait; }
+    .lock-error {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #fca5a5;
+      min-height: 18px;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .shake { animation: shake 0.35s ease; }
+
+    /* Main App */
+    #app {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: calc(14px + env(safe-area-inset-top)) 14px calc(32px + env(safe-area-inset-bottom));
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 12px var(--green);
+      flex-shrink: 0;
+    }
+    .brand h1 {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 0;
+      line-height: 1.1;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .top-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .icon-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .icon-btn:active { opacity: 0.75; }
+
+    /* Tabs */
+    .tab-bar {
+      position: sticky;
+      top: calc(8px + env(safe-area-inset-top));
+      z-index: 20;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: rgba(15, 22, 34, 0.90);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 5px;
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 10px 6px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.16s;
+      white-space: nowrap;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.22), rgba(99, 102, 241, 0.22));
+      color: #fff;
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    /* KPIs */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (min-width: 760px) {
+      .kpi-grid { grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    }
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      min-width: 0;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .kpi-val {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+    .kpi-val-sm {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .kpi-meta {
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .kpi-meta.up { color: #4ade80; font-weight: 700; }
+    .kpi-meta.warn { color: #fbbf24; font-weight: 700; }
+    .kpi-meta.bad { color: #f87171; font-weight: 700; }
+
+    /* Alerts strip */
+    .alerts-box {
+      background: var(--bg-card);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+    .alerts-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #fbbf24;
+      margin-bottom: 8px;
+    }
+    .alert-item {
+      font-size: 13px;
+      padding: 6px 0;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .alert-item:first-of-type { border-top: none; }
+
+    /* Section Title */
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 18px 0 10px;
+    }
+    .sec-head h2 {
+      font-size: 14px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin: 0;
+    }
+    .sec-head span {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Channel Grid */
+    .channel-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (min-width: 640px) {
+      .channel-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (min-width: 960px) {
+      .channel-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+    .ch-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 0.15s;
+    }
+    a.ch-card:hover { border-color: rgba(56, 189, 248, 0.45); }
+    .ch-card.planned {
+      border-style: dashed;
+      opacity: 0.72;
+      background: rgba(19, 26, 39, 0.55);
+    }
+    .ch-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .ch-id {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .ch-flag { font-size: 22px; line-height: 1; }
+    .ch-name {
+      font-size: 15px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ch-handle {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .plat-tag {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 4px 8px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .plat-youtube { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+    .plat-instagram { background: rgba(217, 70, 239, 0.18); color: #f0abfc; }
+    .plat-tiktok { background: rgba(45, 212, 191, 0.16); color: #5eead4; }
+    .ch-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+    .ch-stat-label { font-size: 10px; color: var(--muted); }
+    .ch-stat-val { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .ch-note { font-size: 11px; color: var(--muted); line-height: 1.4; }
+
+    /* Chart */
+    .chart-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+    .chart-wrap { width: 100%; height: 150px; }
+    .chart-wrap svg { width: 100%; height: 100%; display: block; }
+
+    /* Matrix Table */
+    .matrix-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    table.matrix {
+      width: 100%;
+      min-width: 560px;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    table.matrix th, table.matrix td {
+      padding: 11px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+      vertical-align: middle;
+    }
+    table.matrix th {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.02);
+      white-space: nowrap;
+    }
+    table.matrix th:first-child, table.matrix td:first-child {
+      text-align: left;
+      padding-left: 14px;
+      font-weight: 700;
+      position: sticky;
+      left: 0;
+      background: var(--bg-card);
+      z-index: 2;
+      max-width: 170px;
+    }
+    table.matrix tr:last-child td { border-bottom: none; }
+    .m-cell {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      text-decoration: none;
+      color: var(--text);
+      padding: 4px 8px;
+      border-radius: 9px;
+      min-width: 68px;
+    }
+    .m-cell.best {
+      background: rgba(34, 197, 94, 0.12);
+      box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.35);
+    }
+    .m-views { font-weight: 800; font-size: 13px; }
+    .m-sub { font-size: 10px; color: var(--muted); }
+    .m-empty { color: rgba(148, 163, 184, 0.35); font-size: 12px; }
+
+    /* Filters */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .pill-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .pill.active {
+      color: #fff;
+      background: rgba(56, 189, 248, 0.20);
+      border-color: rgba(56, 189, 248, 0.50);
+    }
+    select.sort-select {
+      background: var(--bg-card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      outline: none;
+    }
+
+    /* Video Cards */
+    .video-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    @media (min-width: 760px) {
+      .video-list { grid-template-columns: repeat(2, 1fr); }
+    }
+    .v-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-decoration: none;
+      color: inherit;
+    }
+    .v-card:hover { border-color: rgba(56, 189, 248, 0.45); }
+    .v-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .v-concept { font-size: 15px; font-weight: 800; line-height: 1.25; }
+    .v-title { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
+    .st-pill {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .st-green { background: var(--green-bg); color: #4ade80; }
+    .st-amber { background: var(--amber-bg); color: #fbbf24; }
+    .st-red { background: var(--red-bg); color: #f87171; }
+    .st-gray { background: var(--gray-bg); color: #cbd5e1; }
+    .v-nums {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 8px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .v-num-l { font-size: 10px; color: var(--muted); }
+    .v-num-v { font-size: 14px; font-weight: 800; margin-top: 1px; }
+    .bars { display: flex; flex-direction: column; gap: 7px; }
+    .bar-row { display: flex; flex-direction: column; gap: 3px; }
+    .bar-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+    .bar-track {
+      position: relative;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.14);
+      overflow: visible;
+    }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.35s ease; }
+    .bar-target {
+      position: absolute;
+      top: -2px;
+      bottom: -2px;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.72);
+      border-radius: 2px;
+    }
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      padding: 36px 16px;
+      font-size: 13px;
+      background: var(--bg-card);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+    }
+    .footer-note {
+      margin-top: 22px;
+      text-align: center;
+      font-size: 11px;
+      color: rgba(148, 163, 184, 0.6);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <!-- Lock Screen -->
+  <section id="lock-screen">
+    <form class="lock-card" id="unlock-form" autocomplete="off">
+      <div class="lock-badge">🔒 E2E ENCRYPTED</div>
+      <h1 class="lock-title">Lil Huh 全球總控台</h1>
+      <p class="lock-sub">美・西・日多國矩陣實時戰報。<br />所有數據經 AES-256 加密，只喺你部機解密。</p>
+      <input
+        id="passcode-input"
+        class="lock-input"
+        type="password"
+        placeholder="輸入私密密碼"
+        autocomplete="current-password"
+        required
+      />
+      <label class="lock-remember">
+        <input id="remember-chk" type="checkbox" checked />
+        <span>喺呢部裝置記住密碼</span>
+      </label>
+      <button id="unlock-btn" class="lock-btn" type="submit">解鎖總控台</button>
+      <div id="lock-error" class="lock-error"></div>
+    </form>
+  </section>
+
+  <!-- Main Cockpit -->
+  <main id="app" class="hidden">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <div>
+          <h1>LIL HUH RADAR</h1>
+          <div id="updated-at" class="brand-sub">—</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="refresh-btn" class="icon-btn" type="button">↻ 重新整理</button>
+        <button id="lock-btn" class="icon-btn" type="button">🔒 鎖定</button>
+      </div>
+    </header>
+
+    <nav class="tab-bar" role="tablist">
+      <button class="tab-btn active" data-tab="overview" type="button">總盤</button>
+      <button class="tab-btn" data-tab="matrix" type="button">三國賽馬</button>
+      <button class="tab-btn" data-tab="videos" type="button">單片紅綠燈</button>
+    </nav>
+
+    <!-- Tab 1: Overview -->
+    <section id="tab-overview">
+      <div id="kpi-grid" class="kpi-grid"></div>
+      <div id="alerts-box" class="alerts-box hidden"></div>
+
+      <div class="sec-head">
+        <h2>各國與平台頻道</h2>
+        <span>🇺🇸 🇪🇸 🇯🇵 ＋ 預留 TikTok / 🇰🇷</span>
+      </div>
+      <div id="channel-grid" class="channel-grid"></div>
+
+      <div class="sec-head">
+        <h2>總播放增長走勢</h2>
+        <span id="chart-meta">歷史快照</span>
+      </div>
+      <div class="chart-card">
+        <div id="chart-wrap" class="chart-wrap"></div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Matrix -->
+    <section id="tab-matrix" class="hidden">
+      <div class="sec-head">
+        <h2>同一條橋 × 多國 × 多平台賽馬</h2>
+        <span>🏆 最高播放市場</span>
+      </div>
+      <div id="matrix-wrap"></div>
+    </section>
+
+    <!-- Tab 3: Videos -->
+    <section id="tab-videos" class="hidden">
+      <div class="filter-bar">
+        <div class="pill-row" id="market-filters">
+          <button class="pill active" data-market="ALL" type="button">全部</button>
+          <button class="pill" data-market="US" type="button">🇺🇸 美語</button>
+          <button class="pill" data-market="ES" type="button">🇪🇸 西語</button>
+          <button class="pill" data-market="JP" type="button">🇯🇵 日語</button>
+        </div>
+        <select id="sort-select" class="sort-select">
+          <option value="views">播放最高</option>
+          <option value="viewed_pct">續看率最高</option>
+          <option value="apv_pct">APV 最高</option>
+          <option value="timestamp">最新上架</option>
+        </select>
+      </div>
+      <div id="video-list" class="video-list"></div>
+    </section>
+
+    <div class="footer-note">
+      🟢 爆款候選：續看率 ≥ 65% 且 APV ≥ 75%　｜　🟡 爬坡觀察　｜　🔴 開頭要改：續看率 &lt; 45%<br />
+      iPhone 建議按「分享 → 加入主畫面」當 App 用
+    </div>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "lilhuh_radar_pass_v1";
+    let currentData = null;
+    let activePasscode = null;
+    let filterMarket = "ALL";
+    let sortKey = "views";
+
+    const $ = (id) => document.getElementById(id);
+    const fmtNum = (n) => Number(n || 0).toLocaleString("en-US");
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function b64ToBytes(b64) {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    async function decryptEnvelope(env, passcode) {
+      const enc = new TextEncoder();
+      const baseKey = await crypto.subtle.importKey(
+        "raw",
+        enc.encode(passcode),
+        { name: "PBKDF2" },
+        false,
+        ["deriveKey"]
+      );
+      const aesKey = await crypto.subtle.deriveKey(
+        {
+          name: "PBKDF2",
+          salt: b64ToBytes(env.salt),
+          iterations: env.iter || 200000,
+          hash: "SHA-256",
+        },
+        baseKey,
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["decrypt"]
+      );
+      const plainBuf = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: b64ToBytes(env.iv) },
+        aesKey,
+        b64ToBytes(env.ct)
+      );
+      return JSON.parse(new TextDecoder().decode(plainBuf));
+    }
+
+    async function loadAndUnlock(passcode, remember) {
+      const resp = await fetch("./data.enc.json?t=" + Date.now(), { cache: "no-store" });
+      if (!resp.ok) throw new Error("搵唔到加密數據檔（HTTP " + resp.status + "）");
+      const env = await resp.json();
+      const data = await decryptEnvelope(env, passcode);
+      currentData = data;
+      activePasscode = passcode;
+      if (remember) localStorage.setItem(STORAGE_KEY, passcode);
+      else localStorage.removeItem(STORAGE_KEY);
+      renderAll();
+      $("lock-screen").classList.add("hidden");
+      $("app").classList.remove("hidden");
+    }
+
+    function renderAll() {
+      if (!currentData) return;
+      $("updated-at").textContent = "更新於 " + (currentData.generated_at_label || currentData.generated_at || "—");
+      renderOverview();
+      renderMatrix();
+      renderVideos();
+    }
+
+    function renderOverview() {
+      const k = currentData.kpis || {};
+      const vDelta = k.views_24h_delta || 0;
+      const sDelta = k.subs_24h_delta || 0;
+      const top = k.top_video || {};
+      const alerts = currentData.alerts || [];
+
+      $("kpi-grid").innerHTML = `
+        <div class="kpi-card">
+          <div class="kpi-label">全矩陣總播放</div>
+          <div class="kpi-val num">${fmtNum(k.total_views)}</div>
+          <div class="kpi-meta ${vDelta > 0 ? "up" : ""}">${vDelta > 0 ? "+" + fmtNum(vDelta) + " 較基線" : "累積基線中"}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">總訂閱 / 粉絲</div>
+          <div class="kpi-val num">${fmtNum(k.total_subs)}</div>
+          <div class="kpi-meta ${sDelta > 0 ? "up" : ""}">${sDelta > 0 ? "+" + fmtNum(sDelta) + " 較基線" : (k.active_channels || 0) + " 個啟用頻道"}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">最強單片 Top 1</div>
+          <div class="kpi-val-sm">${esc(top.flag || "")} ${esc(top.title || "暫無")}</div>
+          <div class="kpi-meta num">${fmtNum(top.views)} 播${top.apv_pct != null ? " · APV " + top.apv_pct + "%" : ""}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">要留意警報</div>
+          <div class="kpi-val num">${fmtNum(k.alert_count)}</div>
+          <div class="kpi-meta ${k.alert_count > 0 ? "warn" : "up"}">${k.alert_count > 0 ? "建議優化開頭 3 秒" : "全部正常"}</div>
+        </div>
+      `;
+
+      const alertsBox = $("alerts-box");
+      if (alerts.length > 0) {
+        alertsBox.classList.remove("hidden");
+        alertsBox.innerHTML =
+          `<div class="alerts-title">⚠️ 即時提醒（${alerts.length}）</div>` +
+          alerts.map((a) => `<div class="alert-item"><span>${a.level === "red" ? "🔴" : "🟡"}</span><span>${esc(a.text)}</span></div>`).join("");
+      } else {
+        alertsBox.classList.add("hidden");
+      }
+
+      const channels = currentData.channels || [];
+      $("channel-grid").innerHTML = channels.map((c) => {
+        const isPlanned = c.status === "planned";
+        const tag = isPlanned ? "div" : "a";
+        const href = !isPlanned && c.url ? `href="${esc(c.url)}" target="_blank" rel="noopener"` : "";
+        const platLabel = c.platform === "youtube" ? "YouTube" : c.platform === "instagram" ? "Instagram" : "TikTok";
+        const noteLine = c.note
+          ? `<div class="ch-note">${esc(c.note)}</div>`
+          : c.collection_state === "awaiting_first_post"
+            ? `<div class="ch-note">✅ 頻道就緒，等待首條影片上架</div>`
+            : "";
+        return `
+          <${tag} class="ch-card ${isPlanned ? "planned" : ""}" ${href}>
+            <div class="ch-top">
+              <div class="ch-id">
+                <span class="ch-flag">${esc(c.flag)}</span>
+                <div style="min-width:0">
+                  <div class="ch-name">${esc(c.name)}</div>
+                  <div class="ch-handle">${esc(c.handle)} · ${esc(c.market_label)}</div>
+                </div>
+              </div>
+              <span class="plat-tag plat-${esc(c.platform)}">${platLabel}</span>
+            </div>
+            ${isPlanned ? `<div class="ch-note">預留槽位 — 開號後喺設定檔啟用即自動上榜</div>` : `
+              <div class="ch-stats">
+                <div>
+                  <div class="ch-stat-label">總播放</div>
+                  <div class="ch-stat-val num">${fmtNum(c.total_views)}</div>
+                </div>
+                <div>
+                  <div class="ch-stat-label">${c.platform === "youtube" ? "訂閱" : "粉絲"}</div>
+                  <div class="ch-stat-val num">${fmtNum(c.subscribers)}</div>
+                </div>
+                <div>
+                  <div class="ch-stat-label">均續看率</div>
+                  <div class="ch-stat-val num">${c.avg_viewed_pct != null ? c.avg_viewed_pct + "%" : "—"}</div>
+                </div>
+              </div>
+              ${noteLine}
+            `}
+          </${tag}>
+        `;
+      }).join("");
+
+      renderChart(currentData.history || []);
+    }
+
+    function renderChart(history) {
+      const wrap = $("chart-wrap");
+      const meta = $("chart-meta");
+      if (!history.length) {
+        wrap.innerHTML = `<div class="empty-state" style="border:none">暫無歷史走勢</div>`;
+        return;
+      }
+      meta.textContent = `${history.length} 個快照`;
+      const pts = history.length === 1 ? [history[0], history[0]] : history;
+      const vals = pts.map((p) => Number(p.total_views || 0));
+      const minV = Math.min(...vals);
+      const maxV = Math.max(...vals);
+      const range = Math.max(maxV - minV, 10);
+      const W = 600, H = 140, padX = 16, padY = 18;
+      const coords = pts.map((p, i) => {
+        const x = padX + (i / (pts.length - 1)) * (W - padX * 2);
+        const y = H - padY - ((Number(p.total_views || 0) - minV) / range) * (H - padY * 2);
+        return [x, y];
+      });
+      const line = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+      const area = `${padX},${H - padY} ${line} ${W - padX},${H - padY}`;
+      const last = coords[coords.length - 1];
+      const firstLabel = (pts[0].at || "").slice(5, 16).replace("T", " ");
+      const lastLabel = (pts[pts.length - 1].at || "").slice(5, 16).replace("T", " ");
+
+      wrap.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="總播放走勢">
+          <defs>
+            <linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32" />
+              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          <polygon points="${area}" fill="url(#gArea)" />
+          <polyline points="${line}" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+          <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="4.5" fill="#fff" stroke="#38bdf8" stroke-width="2.5" />
+          <text x="${padX}" y="${H - 3}" fill="#64748b" font-size="10">${esc(firstLabel)}</text>
+          <text x="${W - padX}" y="${H - 3}" fill="#94a3b8" font-size="10" text-anchor="end">${esc(lastLabel)} · ${fmtNum(vals[vals.length - 1])} 播</text>
+        </svg>
+      `;
+    }
+
+    function dotFor(st) {
+      return st === "green" ? "🟢" : st === "amber" ? "🟡" : st === "red" ? "🔴" : "⚪";
+    }
+
+    function renderMatrix() {
+      const cols = currentData.matrix_columns || [];
+      const rows = currentData.concept_matrix || [];
+      if (!rows.length) {
+        $("matrix-wrap").innerHTML = `<div class="empty-state">仲未有公開影片進入賽馬表</div>`;
+        return;
+      }
+      const headHtml = `<tr><th>橋段 / 題材</th>${cols.map((c) => `<th>${esc(c.label)}</th>`).join("")}</tr>`;
+      const bodyHtml = rows.map((r) => {
+        const tds = cols.map((c) => {
+          const cell = (r.cells || {})[c.key];
+          if (!cell) return `<td><span class="m-empty">—</span></td>`;
+          const isBest = r.best_col === c.key && Object.keys(r.cells || {}).length > 1;
+          return `
+            <td>
+              <a class="m-cell ${isBest ? "best" : ""}" href="${esc(cell.url)}" target="_blank" rel="noopener">
+                <span class="m-views num">${isBest ? "🏆 " : ""}${fmtNum(cell.views)}</span>
+                <span class="m-sub num">${dotFor(cell.status)} ${cell.viewed_pct != null ? cell.viewed_pct + "%" : "待更新"}</span>
+              </a>
+            </td>
+          `;
+        }).join("");
+        return `<tr><td>${esc(r.concept_label)}</td>${tds}</tr>`;
+      }).join("");
+
+      $("matrix-wrap").innerHTML = `<div class="matrix-scroll"><table class="matrix"><thead>${headHtml}</thead><tbody>${bodyHtml}</tbody></table></div>`;
+    }
+
+    function barColor(val, target) {
+      if (val == null) return "#475569";
+      if (val >= target) return "#22c55e";
+      if (val >= target - 15) return "#f59e0b";
+      return "#ef4444";
+    }
+
+    function renderVideos() {
+      let list = [...(currentData.videos || [])];
+      if (filterMarket !== "ALL") list = list.filter((v) => v.market === filterMarket);
+      list.sort((a, b) => {
+        const av = a[sortKey] ?? -1;
+        const bv = b[sortKey] ?? -1;
+        return bv - av;
+      });
+
+      if (!list.length) {
+        $("video-list").innerHTML = `<div class="empty-state">呢個國家／平台暫時未有已公開影片</div>`;
+        return;
+      }
+
+      $("video-list").innerHTML = list.map((v) => {
+        const vw = v.viewed_pct;
+        const apv = v.apv_pct;
+        return `
+          <a class="v-card" href="${esc(v.url)}" target="_blank" rel="noopener">
+            <div class="v-head">
+              <div style="min-width:0">
+                <div class="v-concept">${esc(v.flag)} ${esc(v.concept_label)}</div>
+                <div class="v-title">${esc(v.title)}</div>
+              </div>
+              <span class="st-pill st-${esc(v.status)}">${dotFor(v.status)} ${esc(v.status_label)}</span>
+            </div>
+            <div class="v-nums">
+              <div><div class="v-num-l">播放</div><div class="v-num-v num">${fmtNum(v.views)}</div></div>
+              <div><div class="v-num-l">讚好率</div><div class="v-num-v num">${v.like_rate_pct}%</div></div>
+              <div><div class="v-num-l">留言</div><div class="v-num-v num">${fmtNum(v.comments)}</div></div>
+              <div><div class="v-num-l">片長</div><div class="v-num-v num">${v.duration_s ? Math.round(v.duration_s) + "s" : "—"}</div></div>
+            </div>
+            <div class="bars">
+              <div class="bar-row">
+                <div class="bar-meta"><span>續看率（目標 ≥65%）</span><span class="num">${vw != null ? vw + "%" : "待 Studio 同步"}</span></div>
+                <div class="bar-track">
+                  <div class="bar-fill" style="width:${Math.min(vw || 0, 100)}%; background:${barColor(vw, 65)}"></div>
+                  <div class="bar-target" style="left:65%"></div>
+                </div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-meta"><span>平均觀看比例 APV（目標 ≥75%）</span><span class="num">${apv != null ? apv + "%" : "待 Studio 同步"}</span></div>
+                <div class="bar-track">
+                  <div class="bar-fill" style="width:${Math.min(apv || 0, 100)}%; background:${barColor(apv, 75)}"></div>
+                  <div class="bar-target" style="left:75%"></div>
+                </div>
+              </div>
+            </div>
+          </a>
+        `;
+      }).join("");
+    }
+
+    // Event wiring
+    $("unlock-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pw = $("passcode-input").value.trim();
+      const rem = $("remember-chk").checked;
+      const err = $("lock-error");
+      const btn = $("unlock-btn");
+      err.textContent = "";
+      btn.disabled = true;
+      btn.textContent = "解密中...";
+      try {
+        await loadAndUnlock(pw, rem);
+      } catch (ex) {
+        err.textContent = "密碼唔啱，或者加密檔未準備好，再試一次。";
+        const card = document.querySelector(".lock-card");
+        card.classList.remove("shake");
+        void card.offsetWidth;
+        card.classList.add("shake");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "解鎖總控台";
+      }
+    });
+
+    $("lock-btn").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY);
+      activePasscode = null;
+      currentData = null;
+      $("passcode-input").value = "";
+      $("app").classList.add("hidden");
+      $("lock-screen").classList.remove("hidden");
+    });
+
+    $("refresh-btn").addEventListener("click", async () => {
+      if (!activePasscode) return;
+      const btn = $("refresh-btn");
+      btn.textContent = "↻ 更新中...";
+      try {
+        await loadAndUnlock(activePasscode, Boolean(localStorage.getItem(STORAGE_KEY)));
+      } finally {
+        btn.textContent = "↻ 重新整理";
+      }
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        const t = b.dataset.tab;
+        ["overview", "matrix", "videos"].forEach((id) => {
+          $("tab-" + id).classList.toggle("hidden", id !== t);
+        });
+      });
+    });
+
+    document.querySelectorAll("#market-filters .pill").forEach((p) => {
+      p.addEventListener("click", () => {
+        document.querySelectorAll("#market-filters .pill").forEach((x) => x.classList.remove("active"));
+        p.classList.add("active");
+        filterMarket = p.dataset.market;
+        renderVideos();
+      });
+    });
+
+    $("sort-select").addEventListener("change", (e) => {
+      sortKey = e.target.value;
+      renderVideos();
+    });
+
+    // Auto-unlock if saved on this device
+    (async () => {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          await loadAndUnlock(saved, true);
+        } catch {
+          localStorage.removeItem(STORAGE_KEY);
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
