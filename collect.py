@@ -24,6 +24,7 @@ DATA_DIR = ROOT / "data"
 CHANNELS_PATH = ROOT / "channels.json"
 OVERRIDES_PATH = DATA_DIR / "studio_overrides.json"
 IG_CACHE_PATH = DATA_DIR / "ig_public_cache.json"
+SOCIAL_CACHE_PATH = DATA_DIR / "social_cache.json"
 HISTORY_PATH = DATA_DIR / "history.json"
 METRICS_PATH = DATA_DIR / "metrics.json"
 YTDLP = "/Users/matthewlam/.local/bin/yt-dlp"
@@ -564,25 +565,98 @@ def collect_youtube_channel(
     return ch_summary, videos
 
 
-def collect_instagram_public(ch: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Strictly public/anonymous read-only check — never logs in from local IP."""
+def collect_instagram_public(
+    ch: dict[str, Any],
+    concept_rules: list[dict[str, str]] | None = None,
+    prev_ch: dict[str, Any] | None = None,
+    prev_videos: list[dict[str, Any]] | None = None,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Read-only IG collector. Uses local cache (never logs into US IG from local IP)."""
+    concept_rules = concept_rules or []
+    prev_videos = prev_videos or []
     cached = load_json(IG_CACHE_PATH, {}).get(ch["id"])
     if cached and isinstance(cached, dict):
-        vids = cached.get("videos", [])
+        raw_vids = cached.get("videos", [])
+        norm_vids: list[dict[str, Any]] = []
+        for rv in raw_vids:
+            if not isinstance(rv, dict) or not rv.get("id"):
+                continue
+            title = str(rv.get("title") or f"Instagram Reel {rv['id']}").strip()
+            views = int(rv.get("views") or 0)
+            likes = int(rv.get("likes") or 0)
+            comments = int(rv.get("comments") or 0)
+            ts = int(rv.get("timestamp") or int(now_hkt().timestamp()))
+            like_rate = round((likes / views) * 100, 1) if views > 0 else 0.0
+            st_key, st_label = compute_status(views, None, None)
+            c_key, c_label = match_concept(title, concept_rules)
+            norm_vids.append(
+                {
+                    "id": str(rv["id"]),
+                    "title": title,
+                    "url": str(rv.get("url") or f"https://www.instagram.com/reel/{rv['id']}/"),
+                    "views": views,
+                    "likes": likes,
+                    "comments": comments,
+                    "duration_s": rv.get("duration_s"),
+                    "upload_date": str(rv.get("upload_date") or dt.datetime.fromtimestamp(ts, tz=HKT).strftime("%Y%m%d")),
+                    "timestamp": ts,
+                    "thumbnail": str(rv.get("thumbnail") or ""),
+                    "source": cached.get("source", "public_cache"),
+                    "channel_id_key": ch["id"],
+                    "channel_name": ch["name"],
+                    "market": ch["market"],
+                    "flag": ch["flag"],
+                    "platform": "instagram",
+                    "matrix_col": f"{ch['market']}_IG",
+                    "like_rate_pct": like_rate,
+                    "viewed_pct": None,
+                    "apv_pct": None,
+                    "studio_captured_at": None,
+                    "status": st_key,
+                    "status_label": st_label,
+                    "concept_key": c_key,
+                    "concept_label": c_label,
+                }
+            )
+        state = "ok" if norm_vids else "awaiting_first_post"
+        if not norm_vids and prev_videos:
+            norm_vids = list(prev_videos)
+            state = "cached_fallback"
+        norm_vids.sort(key=lambda v: (v["timestamp"], v["views"]), reverse=True)
+        followers = int(cached.get("followers") or 0)
+        if followers == 0 and prev_ch and int(prev_ch.get("subscribers") or 0) > 0:
+            followers = int(prev_ch["subscribers"])
         return (
             {
                 **ch,
-                "collection_state": "ok" if vids else "awaiting_first_post",
-                "subscribers": int(cached.get("followers") or 0),
+                "collection_state": state,
+                "subscribers": followers,
                 "subscribers_source": cached.get("source", "public_cache"),
-                "total_views": sum(int(v.get("views") or 0) for v in vids),
-                "total_likes": sum(int(v.get("likes") or 0) for v in vids),
-                "total_comments": sum(int(v.get("comments") or 0) for v in vids),
-                "video_count": len(vids),
+                "total_views": sum(v["views"] for v in norm_vids),
+                "total_likes": sum(v["likes"] for v in norm_vids),
+                "total_comments": sum(v["comments"] for v in norm_vids),
+                "video_count": len(norm_vids),
                 "avg_viewed_pct": None,
                 "avg_apv_pct": None,
             },
-            vids,
+            norm_vids,
+        )
+
+    if prev_videos:
+        return (
+            {
+                **ch,
+                "collection_state": "cached_fallback",
+                "subscribers": int((prev_ch or {}).get("subscribers") or 0),
+                "subscribers_source": "cached_fallback",
+                "total_views": sum(int(v.get("views") or 0) for v in prev_videos),
+                "total_likes": sum(int(v.get("likes") or 0) for v in prev_videos),
+                "total_comments": sum(int(v.get("comments") or 0) for v in prev_videos),
+                "video_count": len(prev_videos),
+                "avg_viewed_pct": None,
+                "avg_apv_pct": None,
+            },
+            list(prev_videos),
         )
 
     followers = 0
@@ -632,6 +706,140 @@ def collect_instagram_public(ch: dict[str, Any]) -> tuple[dict[str, Any], list[d
             "avg_apv_pct": None,
         },
         [],
+    )
+
+
+def _fetch_x_tweet_fxtwitter(handle_clean: str, tweet_id: str) -> dict[str, Any] | None:
+    url = f"https://api.fxtwitter.com/{handle_clean}/status/{tweet_id}"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "Accept": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+    except Exception:
+        return None
+    t = data.get("tweet")
+    if not isinstance(t, dict) or not t.get("id"):
+        return None
+    raw_text = str(t.get("text") or "").strip()
+    first_line = next((line.strip() for line in raw_text.splitlines() if line.strip()), f"X Post {tweet_id}")
+    title = first_line[:80]
+    videos_media = (t.get("media") or {}).get("videos") or []
+    dur = videos_media[0].get("duration") if videos_media and isinstance(videos_media[0], dict) else None
+    thumb = videos_media[0].get("thumbnail_url", "") if videos_media and isinstance(videos_media[0], dict) else ""
+    ts = int(t.get("created_timestamp") or int(now_hkt().timestamp()))
+    author = t.get("author") or {}
+    return {
+        "id": str(t["id"]),
+        "title": title,
+        "url": str(t.get("url") or f"https://x.com/{handle_clean}/status/{tweet_id}"),
+        "views": int(t.get("views") or 0),
+        "likes": int(t.get("likes") or 0),
+        "comments": int(t.get("replies") or 0),
+        "duration_s": float(dur) if dur is not None else None,
+        "upload_date": dt.datetime.fromtimestamp(ts, tz=HKT).strftime("%Y%m%d"),
+        "timestamp": ts,
+        "thumbnail": str(thumb or ""),
+        "source": "fxtwitter_api",
+        "_author_followers": author.get("followers"),
+    }
+
+
+def collect_x_channel(
+    ch: dict[str, Any],
+    concept_rules: list[dict[str, str]],
+    prev_ch: dict[str, Any] | None = None,
+    prev_videos: list[dict[str, Any]] | None = None,
+    prev_video_by_id: dict[str, dict[str, Any]] | None = None,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Read-only X collector combining cached tweet IDs + fxtwitter public JSON."""
+    prev_videos = prev_videos or []
+    prev_video_by_id = prev_video_by_id or {}
+    social_cached = load_json(SOCIAL_CACHE_PATH, {}).get(ch["id"], {})
+    if not isinstance(social_cached, dict):
+        social_cached = {}
+
+    handle_clean = str(ch.get("handle") or "").lstrip("@").strip()
+    seen: set[str] = set()
+    tweet_ids: list[str] = []
+    for tid in [
+        *(ch.get("seed_tweet_ids") or []),
+        *(social_cached.get("tweet_ids") or []),
+        *(v.get("id") for v in prev_videos),
+    ]:
+        s = str(tid or "").strip()
+        if s and s not in seen:
+            seen.add(s)
+            tweet_ids.append(s)
+
+    followers = int(social_cached.get("followers") or 0)
+    followers_src = social_cached.get("source", "seed_only")
+    videos: list[dict[str, Any]] = []
+
+    if tweet_ids and handle_clean:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+            results = list(ex.map(lambda tid: (tid, _fetch_x_tweet_fxtwitter(handle_clean, tid)), tweet_ids))
+        for tid, item in results:
+            if item is None:
+                prev_v = prev_video_by_id.get(tid)
+                if prev_v:
+                    videos.append(dict(prev_v))
+                continue
+            af = item.pop("_author_followers", None)
+            if isinstance(af, (int, float)) and int(af) >= followers:
+                followers = int(af)
+                followers_src = "fxtwitter_api"
+            views = item["views"]
+            likes = item["likes"]
+            like_rate = round((likes / views) * 100, 1) if views > 0 else 0.0
+            st_key, st_label = compute_status(views, None, None)
+            c_key, c_label = match_concept(item["title"], concept_rules)
+            videos.append(
+                {
+                    **item,
+                    "channel_id_key": ch["id"],
+                    "channel_name": ch["name"],
+                    "market": ch["market"],
+                    "flag": ch["flag"],
+                    "platform": "x",
+                    "matrix_col": f"{ch['market']}_X",
+                    "like_rate_pct": like_rate,
+                    "viewed_pct": None,
+                    "apv_pct": None,
+                    "studio_captured_at": None,
+                    "status": st_key,
+                    "status_label": st_label,
+                    "concept_key": c_key,
+                    "concept_label": c_label,
+                }
+            )
+
+    if not videos and prev_videos:
+        videos = list(prev_videos)
+    if followers == 0 and prev_ch and int(prev_ch.get("subscribers") or 0) > 0:
+        followers = int(prev_ch["subscribers"])
+        followers_src = "cached_fallback"
+
+    videos.sort(key=lambda v: (v["timestamp"], v["views"]), reverse=True)
+    return (
+        {
+            **ch,
+            "collection_state": "ok" if videos else "awaiting_first_post",
+            "subscribers": followers,
+            "subscribers_source": followers_src,
+            "total_views": sum(v["views"] for v in videos),
+            "total_likes": sum(v["likes"] for v in videos),
+            "total_comments": sum(v["comments"] for v in videos),
+            "video_count": len(videos),
+            "avg_viewed_pct": None,
+            "avg_apv_pct": None,
+        },
+        videos,
     )
 
 
@@ -696,6 +904,7 @@ def find_24h_baseline(history: list[dict[str, Any]], now_ts: int) -> dict[str, A
 def main() -> int:
     parser = argparse.ArgumentParser(description="Collect Lil Huh multi-market metrics")
     parser.add_argument("--with-studio", action="store_true", help="Run optional read-only Ego Studio helper first")
+    parser.add_argument("--skip-social", action="store_true", help="Skip local Ego JP IG/X cache refresh")
     args = parser.parse_args()
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -709,6 +918,15 @@ def main() -> int:
         if studio_script.exists():
             print("[info] running optional read-only Studio metric refresh...")
             subprocess.run(["node", str(studio_script)], check=False)
+
+    if not args.skip_social:
+        social_script = ROOT / "fetch_jp_social_metrics.mjs"
+        if social_script.exists():
+            print("[info] running read-only JP IG/X metric refresh...")
+            try:
+                subprocess.run(["node", str(social_script)], check=False, timeout=75)
+            except Exception as exc:
+                print(f"[warn] JP IG/X refresh skipped: {exc}", file=sys.stderr)
 
     overrides = load_json(OVERRIDES_PATH, {})
     history: list[dict[str, Any]] = load_json(HISTORY_PATH, [])
@@ -760,8 +978,24 @@ def main() -> int:
             channel_summaries.append(cs)
             all_videos.extend(vids)
         elif ch["platform"] == "instagram":
-            print(f"[info] checking public Instagram {ch['handle']}...")
-            cs, vids = collect_instagram_public(ch)
+            print(f"[info] checking Instagram {ch['handle']}...")
+            cs, vids = collect_instagram_public(
+                ch,
+                concept_rules=concept_rules,
+                prev_ch=prev_channels.get(ch["id"]),
+                prev_videos=prev_videos_by_ch.get(ch["id"], []),
+            )
+            channel_summaries.append(cs)
+            all_videos.extend(vids)
+        elif ch["platform"] == "x":
+            print(f"[info] collecting X {ch['handle']}...")
+            cs, vids = collect_x_channel(
+                ch,
+                concept_rules=concept_rules,
+                prev_ch=prev_channels.get(ch["id"]),
+                prev_videos=prev_videos_by_ch.get(ch["id"], []),
+                prev_video_by_id=prev_video_by_id,
+            )
             channel_summaries.append(cs)
             all_videos.extend(vids)
         else:
@@ -801,7 +1035,7 @@ def main() -> int:
                     "text": f"{v['flag']} 續看率偏低 ({v['viewed_pct']}%)：{v['concept_label']}",
                 }
             )
-        elif age_h >= 6 and v["views"] < 200:
+        elif v.get("platform") == "youtube" and age_h >= 6 and v["views"] < 200:
             alerts.append(
                 {
                     "level": "amber",

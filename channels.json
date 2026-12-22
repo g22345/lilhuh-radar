@@ -50,6 +50,34 @@
       "status": "active"
     },
     {
+      "id": "ig_jp_moshimo",
+      "market": "JP",
+      "flag": "🇯🇵",
+      "market_label": "日本・日語",
+      "platform": "instagram",
+      "name": "もしもくん",
+      "handle": "@moshimokun3d",
+      "url": "https://www.instagram.com/moshimokun3d/",
+      "public_only": false,
+      "ego_profile": "Profile 8",
+      "status": "active",
+      "note": "本機「Lil Huh・日語」自動同步"
+    },
+    {
+      "id": "x_jp_moshimo",
+      "market": "JP",
+      "flag": "🇯🇵",
+      "market_label": "日本・日語",
+      "platform": "x",
+      "name": "もしもくん",
+      "handle": "@MoshimoKun3D",
+      "url": "https://x.com/MoshimoKun3D",
+      "ego_profile": "Profile 8",
+      "seed_tweet_ids": ["2135320475945627996"],
+      "status": "active",
+      "note": "每日 11:05 / 18:30 排程發片"
+    },
+    {
       "id": "yt_tw_huhdi",
       "market": "TW",
       "flag": "🇹🇼",
@@ -91,6 +119,8 @@
     { "key": "US_IG", "label": "🇺🇸 IG" },
     { "key": "ES_YT", "label": "🇪🇸 YT" },
     { "key": "JP_YT", "label": "🇯🇵 YT" },
+    { "key": "JP_IG", "label": "🇯🇵 IG" },
+    { "key": "JP_X", "label": "🇯🇵 X" },
     { "key": "TW_YT", "label": "🇹🇼 YT" },
     { "key": "US_TT", "label": "TikTok" }
   ],

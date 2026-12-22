@@ -391,6 +391,7 @@
     .plat-youtube { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
     .plat-instagram { background: rgba(217, 70, 239, 0.18); color: #f0abfc; }
     .plat-tiktok { background: rgba(45, 212, 191, 0.16); color: #5eead4; }
+    .plat-x { background: rgba(148, 163, 184, 0.22); color: #e2e8f0; }
     .ch-stats {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -813,7 +814,7 @@
         const isPlanned = c.status === "planned";
         const tag = isPlanned ? "div" : "a";
         const href = !isPlanned && c.url ? `href="${esc(c.url)}" target="_blank" rel="noopener"` : "";
-        const platLabel = c.platform === "youtube" ? "YouTube" : c.platform === "instagram" ? "Instagram" : "TikTok";
+        const platLabel = c.platform === "youtube" ? "YouTube" : c.platform === "instagram" ? "Instagram" : c.platform === "x" ? "X" : "TikTok";
         const noteLine = c.note
           ? `<div class="ch-note">${esc(c.note)}</div>`
           : c.collection_state === "awaiting_first_post"
@@ -842,8 +843,8 @@
                   <div class="ch-stat-val num">${fmtNum(c.subscribers)}</div>
                 </div>
                 <div>
-                  <div class="ch-stat-label">均續看率</div>
-                  <div class="ch-stat-val num">${c.avg_viewed_pct != null ? c.avg_viewed_pct + "%" : "—"}</div>
+                  <div class="ch-stat-label">${c.platform === "youtube" ? "均續看率" : "影片數"}</div>
+                  <div class="ch-stat-val num">${c.platform === "youtube" ? (c.avg_viewed_pct != null ? c.avg_viewed_pct + "%" : "—") : fmtNum(c.video_count)}</div>
                 </div>
               </div>
               ${noteLine}
@@ -953,21 +954,9 @@
       $("video-list").innerHTML = list.map((v) => {
         const vw = v.viewed_pct;
         const apv = v.apv_pct;
-        return `
-          <a class="v-card" href="${esc(v.url)}" target="_blank" rel="noopener">
-            <div class="v-head">
-              <div style="min-width:0">
-                <div class="v-concept">${esc(v.flag)} ${esc(v.concept_label)}</div>
-                <div class="v-title">${esc(v.title)}</div>
-              </div>
-              <span class="st-pill st-${esc(v.status)}">${dotFor(v.status)} ${esc(v.status_label)}</span>
-            </div>
-            <div class="v-nums">
-              <div><div class="v-num-l">播放</div><div class="v-num-v num">${fmtNum(v.views)}</div></div>
-              <div><div class="v-num-l">讚好率</div><div class="v-num-v num">${v.like_rate_pct}%</div></div>
-              <div><div class="v-num-l">留言</div><div class="v-num-v num">${fmtNum(v.comments)}</div></div>
-              <div><div class="v-num-l">片長</div><div class="v-num-v num">${v.duration_s ? Math.round(v.duration_s) + "s" : "—"}</div></div>
-            </div>
+        const isYt = v.platform === "youtube";
+        const pBadge = v.platform === "youtube" ? "YouTube" : v.platform === "instagram" ? "IG" : v.platform === "x" ? "X" : "TikTok";
+        const barsHtml = isYt ? `
             <div class="bars">
               <div class="bar-row">
                 <div class="bar-meta"><span>續看率（目標 ≥65%）</span><span class="num">${vw != null ? vw + "%" : "待 Studio 同步"}</span></div>
@@ -983,7 +972,23 @@
                   <div class="bar-target" style="left:75%"></div>
                 </div>
               </div>
+            </div>` : "";
+        return `
+          <a class="v-card" href="${esc(v.url)}" target="_blank" rel="noopener">
+            <div class="v-head">
+              <div style="min-width:0">
+                <div class="v-concept">${esc(v.flag)} <span class="plat-tag plat-${esc(v.platform)}" style="padding:2px 6px;font-size:9px;vertical-align:middle;margin-right:4px">${pBadge}</span>${esc(v.concept_label)}</div>
+                <div class="v-title">${esc(v.title)}</div>
+              </div>
+              <span class="st-pill st-${esc(v.status)}">${dotFor(v.status)} ${esc(v.status_label)}</span>
             </div>
+            <div class="v-nums">
+              <div><div class="v-num-l">播放</div><div class="v-num-v num">${fmtNum(v.views)}</div></div>
+              <div><div class="v-num-l">讚好率</div><div class="v-num-v num">${v.like_rate_pct}%</div></div>
+              <div><div class="v-num-l">留言</div><div class="v-num-v num">${fmtNum(v.comments)}</div></div>
+              <div><div class="v-num-l">片長</div><div class="v-num-v num">${v.duration_s ? Math.round(v.duration_s) + "s" : "—"}</div></div>
+            </div>
+            ${barsHtml}
           </a>
         `;
       }).join("");
