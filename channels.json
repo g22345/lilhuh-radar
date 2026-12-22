@@ -50,6 +50,18 @@
       "status": "active"
     },
     {
+      "id": "yt_tw_huhdi",
+      "market": "TW",
+      "flag": "🇹🇼",
+      "market_label": "台灣・中文",
+      "platform": "youtube",
+      "name": "蛤弟",
+      "handle": "@HuhDi3D",
+      "channel_id": "UCzc7lbYRdDQbNkXlmgwQGOQ",
+      "url": "https://www.youtube.com/@HuhDi3D",
+      "status": "active"
+    },
+    {
       "id": "tt_us_planned",
       "market": "US",
       "flag": "🇺🇸",
@@ -79,18 +91,23 @@
     { "key": "US_IG", "label": "🇺🇸 IG" },
     { "key": "ES_YT", "label": "🇪🇸 YT" },
     { "key": "JP_YT", "label": "🇯🇵 YT" },
+    { "key": "TW_YT", "label": "🇹🇼 YT" },
     { "key": "US_TT", "label": "TikTok" }
   ],
   "concept_rules": [
-    { "key": "forehead_lie", "label": "講大話額頭生高", "pattern": "forehead|lied|frente|mentira|おでこ|嘘" },
+    { "key": "forehead_lie", "label": "講大話額頭生高", "pattern": "forehead|lied|frente|mentira|おでこ|嘘|額頭|說謊" },
     { "key": "alarm_aggressive", "label": "鬧鐘越嚟越狂", "pattern": "alarm|snooze|alarma|目覚まし" },
     { "key": "phone_heavier", "label": "手機越嚟越重", "pattern": "phone.*heav|teléfono.*pes|スマホ.*重" },
-    { "key": "mega_hotdog", "label": "Costco 巨型熱狗", "pattern": "hot ?dog|perrito|ホットドッグ" },
-    { "key": "no_shower_365", "label": "365 日唔沖涼", "pattern": "shower|bañar|duch|風呂|シャワー" },
-    { "key": "bodybuilders_flight", "label": "100 大隻佬迫飛機", "pattern": "bodybuilder|musculos|avión|筋肉|飛行機" },
-    { "key": "costco_tent", "label": "Costco 帳篷住 365 日", "pattern": "tent|tienda.*costco|テント" },
-    { "key": "kiddie_pool_gators", "label": "兒童泳池養 1000 隻鱷魚", "pattern": "gator|alligator|cocodrilo|ワニ" },
-    { "key": "hold_sneeze_365", "label": "忍乞嗤 365 日", "pattern": "sneeze|estornud|くしゃみ" },
+    { "key": "mega_hotdog", "label": "Costco 巨型熱狗", "pattern": "hot ?dog|perrito|ホットドッグ|熱狗" },
+    { "key": "no_shower_365", "label": "365 日唔沖涼", "pattern": "shower|bañar|duch|風呂|シャワー|洗澡|沖涼" },
+    { "key": "bodybuilders_flight", "label": "100 大隻佬迫飛機", "pattern": "bodybuilder|musculos|fisicocultur|avión|筋肉|飛行機|大隻佬|猛男|健美" },
+    { "key": "costco_tent", "label": "Costco 帳篷住 365 日", "pattern": "tent|tienda.*costco|costco.*365|テント|帳篷|好市多" },
+    { "key": "kiddie_pool_gators", "label": "兒童泳池養 1000 隻鱷魚", "pattern": "gator|alligator|cocodrilo|caimanes|ワニ|鱷魚" },
+    { "key": "hold_sneeze_365", "label": "忍乞嗤 365 日", "pattern": "sneeze|estornud|くしゃみ|噴嚏" },
+    { "key": "right_arm_365", "label": "淨係練右手 365 日", "pattern": "right arm|brazo derecho|右腕|右手" },
+    { "key": "omw_shorter_legs", "label": "講 OMW 縮腳", "pattern": "legs.*shorter|piernas.*encog|足が短|腿變短|縮腳" },
+    { "key": "xmas_santa", "label": "唔瞓捉聖誕老人", "pattern": "catch santa|atrapar a santa|サンタ|聖誕老人" },
+    { "key": "xmas_cookies", "label": "食晒聖誕曲奇", "pattern": "cookies|galletas|クッキー|曲奇|餅乾" },
     { "key": "other_gravity_foot", "label": "其他腦洞實驗", "pattern": "gravity|gravedad|重力|foot|shrink|pie|足|縮" }
   ]
 }

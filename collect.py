@@ -49,13 +49,258 @@ def parse_compact_count(raw: str | None) -> int | None:
     if not raw:
         return None
     s = raw.strip().lower().replace(",", "")
-    m = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*([kmb萬億]?)", s)
+    m = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*(thousand|million|billion|[kmb萬億])?", s, re.IGNORECASE)
     if not m:
         return None
     val = float(m.group(1))
-    unit = m.group(2)
-    mult = {"k": 1_000, "m": 1_000_000, "b": 1_000_000_000, "萬": 10_000, "億": 100_000_000}.get(unit, 1)
+    unit = (m.group(2) or "").lower()
+    mult = {
+        "k": 1_000,
+        "thousand": 1_000,
+        "m": 1_000_000,
+        "million": 1_000_000,
+        "b": 1_000_000_000,
+        "billion": 1_000_000_000,
+        "萬": 10_000,
+        "億": 100_000_000,
+    }.get(unit, 1)
     return int(round(val * mult))
+
+
+YT_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    ),
+    "Accept-Language": "en-US,en;q=0.9",
+}
+
+
+def extract_subscribers_from_html(html: str) -> tuple[int, str]:
+    patterns = [
+        r'"accessibilityLabel":"([0-9.,KMB]+\s+subscribers?)[^"]*"',
+        r'"subscriberCountText":\{"accessibility":\{"accessibilityData":\{"label":"([^"]+)"',
+        r'"subscriberCountText":\{"simpleText":"([^"]+)"',
+        r'"metadataParts":\[\{"text":\{"content":"([^"]*subscriber[^"]*)"',
+        r'"content":"([0-9.,KMB]+\s+subscribers?)"',
+    ]
+    for pat in patterns:
+        m = re.search(pat, html, re.IGNORECASE)
+        if m:
+            parsed = parse_compact_count(m.group(1))
+            if parsed is not None:
+                return parsed, "public_html"
+    if re.search(r"No subscribers|0 subscribers", html, re.IGNORECASE):
+        return 0, "public_html"
+    return 0, "public_html_none_shown"
+
+
+def _extract_json_after(html: str, pattern: str) -> dict[str, Any] | None:
+    m = re.search(pattern, html)
+    if not m:
+        return None
+    try:
+        dec = json.JSONDecoder()
+        obj, _ = dec.raw_decode(html[m.start(1) :])
+        return obj if isinstance(obj, dict) else None
+    except Exception:
+        return None
+
+
+def _walk_shorts_lockups(obj: Any, out: list[dict[str, Any]]) -> None:
+    if isinstance(obj, dict):
+        if "shortsLockupViewModel" in obj and isinstance(obj["shortsLockupViewModel"], dict):
+            out.append(obj["shortsLockupViewModel"])
+        for v in obj.values():
+            _walk_shorts_lockups(v, out)
+    elif isinstance(obj, list):
+        for v in obj:
+            _walk_shorts_lockups(v, out)
+
+
+def fetch_yt_channel_shorts_html(
+    channel_id: str,
+    handle: str,
+) -> tuple[int, str, list[dict[str, Any]], bool]:
+    urls = [
+        f"https://www.youtube.com/channel/{channel_id}/shorts?hl=en",
+        f"https://www.youtube.com/{handle}/shorts?hl=en",
+    ]
+    last_subs = (0, "unavailable")
+    for url in urls:
+        try:
+            req = urllib.request.Request(url, headers=YT_HEADERS)
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                html = resp.read().decode("utf-8", errors="ignore")
+        except Exception as exc:
+            print(f"[warn] shorts HTML fetch failed for {url}: {exc}", file=sys.stderr)
+            continue
+
+        subs, subs_src = extract_subscribers_from_html(html)
+        if subs_src != "unavailable":
+            last_subs = (subs, subs_src)
+
+        data = _extract_json_after(html, r"var ytInitialData\s*=\s*(\{)")
+        if not data:
+            continue
+
+        lockups: list[dict[str, Any]] = []
+        _walk_shorts_lockups(data, lockups)
+        seen: set[str] = set()
+        seeds: list[dict[str, Any]] = []
+        for vm in lockups:
+            endpoint = (
+                vm.get("onTap", {})
+                .get("innertubeCommand", {})
+                .get("reelWatchEndpoint", {})
+            )
+            vid = endpoint.get("videoId") or ""
+            if not vid:
+                eid = vm.get("entityId") or ""
+                if eid.startswith("shorts-shelf-item-"):
+                    vid = eid[len("shorts-shelf-item-") :]
+            if not vid or vid in seen:
+                continue
+            seen.add(vid)
+
+            a11y = vm.get("accessibilityText") or ""
+            om = vm.get("overlayMetadata") or {}
+            title = (om.get("primaryText") or {}).get("content") or ""
+            if not title and a11y:
+                title = re.sub(
+                    r",\s*[0-9.,]+\s*(?:thousand|million|billion|[kmb])?\s*views?\s*-\s*play\s*short\s*$",
+                    "",
+                    a11y,
+                    flags=re.IGNORECASE,
+                ).strip()
+
+            sec_text = (om.get("secondaryText") or {}).get("content") or ""
+            compact_views = parse_compact_count(sec_text)
+            if compact_views is None and a11y:
+                mv = re.search(
+                    r"([0-9.,]+\s*(?:thousand|million|billion|[kmb])?)\s*views?",
+                    a11y,
+                    re.IGNORECASE,
+                )
+                if mv:
+                    compact_views = parse_compact_count(mv.group(1))
+            if compact_views is None:
+                compact_views = 0
+
+            thumbs = (endpoint.get("thumbnail") or {}).get("thumbnails") or []
+            thumb_url = (
+                thumbs[0].get("url")
+                if thumbs and isinstance(thumbs[0], dict) and thumbs[0].get("url")
+                else f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+            )
+
+            seeds.append(
+                {
+                    "id": vid,
+                    "title": title,
+                    "url": f"https://www.youtube.com/shorts/{vid}",
+                    "compact_views": int(compact_views),
+                    "thumbnail": thumb_url,
+                }
+            )
+            if len(seeds) >= MAX_VIDEOS_PER_CHANNEL:
+                break
+
+        if subs_src == "public_html_none_shown":
+            fb_subs, fb_src = fetch_yt_channel_subscribers(channel_id, handle)
+            if fb_subs > 0:
+                last_subs = (fb_subs, fb_src)
+        return last_subs[0], last_subs[1], seeds, True
+
+    return last_subs[0], last_subs[1], [], False
+
+
+def fetch_yt_video_detail_html(seed_item: dict[str, Any]) -> dict[str, Any] | None:
+    vid = seed_item["id"]
+    url = f"https://www.youtube.com/shorts/{vid}?hl=en"
+    try:
+        req = urllib.request.Request(url, headers=YT_HEADERS)
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            html = resp.read().decode("utf-8", errors="ignore")
+    except Exception as exc:
+        print(f"[warn] video HTML fetch failed for {vid}: {exc}", file=sys.stderr)
+        return None
+
+    player = _extract_json_after(html, r"var ytInitialPlayerResponse\s*=\s*(\{)")
+    vd = (player or {}).get("videoDetails") or {}
+    mf = ((player or {}).get("microformat") or {}).get("playerMicroformatRenderer") or {}
+
+    title = vd.get("title") or seed_item.get("title") or ""
+    duration_s = round(float(vd.get("lengthSeconds") or 0), 1)
+    upload_date = ""
+    timestamp = 0
+    raw_date = mf.get("publishDate") or mf.get("uploadDate") or ""
+    if raw_date:
+        try:
+            parsed_dt = dt.datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
+            timestamp = int(parsed_dt.timestamp())
+            upload_date = parsed_dt.astimezone(HKT).strftime("%Y%m%d")
+        except Exception:
+            upload_date = re.sub(r"[^0-9]", "", raw_date)[:8]
+
+    # Exact views priority: 1) viewCountFactoidRenderer, 2) videoDetails.viewCount, 3) seed compact_views
+    views = 0
+    mv_fact = re.search(
+        r'"viewCountFactoidRenderer"\s*:\s*\{.{0,300}?"accessibilityText"\s*:\s*"([0-9,]+)\s+views?"',
+        html,
+        re.IGNORECASE | re.DOTALL,
+    )
+    if mv_fact:
+        views = int(mv_fact.group(1).replace(",", ""))
+    if views == 0:
+        raw_vc = vd.get("viewCount")
+        if raw_vc is not None and str(raw_vc).isdigit() and int(raw_vc) > 0:
+            views = int(raw_vc)
+    if views == 0:
+        views = int(seed_item.get("compact_views") or 0)
+
+    # Exact likes priority: 1) Likes factoidRenderer, 2) like a11y label, 3) video-scoped fallback
+    likes = 0
+    ml_fact = re.search(
+        r'"factoidRenderer"\s*:\s*\{\s*"value"\s*:\s*\{\s*"simpleText"\s*:\s*"([^"]+)"\s*\}\s*,\s*"label"\s*:\s*\{\s*"simpleText"\s*:\s*"Likes"\s*\}',
+        html,
+        re.IGNORECASE,
+    )
+    if ml_fact:
+        likes = parse_compact_count(ml_fact.group(1)) or 0
+    else:
+        ml = re.search(r"like this video along with ([0-9,]+) other", html, re.IGNORECASE)
+        if ml:
+            likes = int(ml.group(1).replace(",", ""))
+        elif re.search(r'"accessibilityText"\s*:\s*"No likes"', html, re.IGNORECASE):
+            likes = 0
+
+    # Exact comments priority: 1) contextualInfo.runs[0].text, 2) commentCount.simpleText, 3) last View N comments
+    comments = 0
+    mc_ctx = re.search(r'"contextualInfo"\s*:\s*\{\s*"runs"\s*:\s*\[\s*\{\s*"text"\s*:\s*"([0-9.,KMB]+)"', html)
+    if mc_ctx:
+        comments = parse_compact_count(mc_ctx.group(1)) or 0
+    else:
+        mc2 = re.search(r'"commentCount"\s*:\s*\{"simpleText"\s*:\s*"([^"]+)"', html)
+        if mc2:
+            comments = parse_compact_count(mc2.group(1)) or 0
+        else:
+            all_vc = re.findall(r"View\s+([0-9,]+)\s+comments?", html, re.IGNORECASE)
+            if all_vc:
+                comments = int(all_vc[-1].replace(",", ""))
+
+    return {
+        "id": vid,
+        "title": title,
+        "url": f"https://www.youtube.com/shorts/{vid}",
+        "views": views,
+        "likes": likes,
+        "comments": comments,
+        "duration_s": duration_s,
+        "upload_date": upload_date,
+        "timestamp": timestamp,
+        "thumbnail": seed_item.get("thumbnail") or f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+    }
 
 
 def fetch_yt_channel_subscribers(channel_id: str, handle: str) -> tuple[int, str]:
@@ -63,34 +308,12 @@ def fetch_yt_channel_subscribers(channel_id: str, handle: str) -> tuple[int, str
         f"https://www.youtube.com/channel/{channel_id}?hl=en",
         f"https://www.youtube.com/{handle}?hl=en",
     ]
-    headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-        ),
-        "Accept-Language": "en-US,en;q=0.9",
-    }
     for url in urls:
         try:
-            req = urllib.request.Request(url, headers=headers)
+            req = urllib.request.Request(url, headers=YT_HEADERS)
             with urllib.request.urlopen(req, timeout=15) as resp:
                 html = resp.read().decode("utf-8", errors="ignore")
-            patterns = [
-                r'"accessibilityLabel":"([0-9.,KMB]+\s+subscribers?)[^"]*"',
-                r'"subscriberCountText":\{"accessibility":\{"accessibilityData":\{"label":"([^"]+)"',
-                r'"subscriberCountText":\{"simpleText":"([^"]+)"',
-                r'"metadataParts":\[\{"text":\{"content":"([^"]*subscriber[^"]*)"',
-                r'"content":"([0-9.,KMB]+\s+subscribers?)"',
-            ]
-            for pat in patterns:
-                m = re.search(pat, html, re.IGNORECASE)
-                if m:
-                    parsed = parse_compact_count(m.group(1))
-                    if parsed is not None:
-                        return parsed, "public_html"
-            if re.search(r"No subscribers|0 subscribers", html, re.IGNORECASE):
-                return 0, "public_html"
-            return 0, "public_html_none_shown"
+            return extract_subscribers_from_html(html)
         except Exception:
             continue
     return 0, "unavailable"
@@ -186,18 +409,99 @@ def compute_status(views: int, viewed_pct: float | None, apv_pct: float | None) 
     return "gray", "累積中"
 
 
+def _fetch_yt_video_with_fallback(
+    seed: dict[str, Any],
+    prev_video_by_id: dict[str, dict[str, Any]],
+) -> dict[str, Any] | None:
+    vid = seed["id"]
+    item = fetch_yt_video_detail_html(seed)
+    if item:
+        prev = prev_video_by_id.get(vid)
+        if prev:
+            if item["views"] == 0 and int(prev.get("views") or 0) > 0:
+                item["views"] = int(prev["views"])
+            if item["likes"] == 0 and int(prev.get("likes") or 0) > 0:
+                item["likes"] = int(prev["likes"])
+            if item["comments"] == 0 and int(prev.get("comments") or 0) > 0:
+                item["comments"] = int(prev["comments"])
+            if not item["timestamp"] and int(prev.get("timestamp") or 0) > 0:
+                item["timestamp"] = int(prev["timestamp"])
+                item["upload_date"] = prev.get("upload_date") or item["upload_date"]
+        return item
+
+    yt_item = fetch_yt_video_detail(vid)
+    if yt_item:
+        return yt_item
+
+    prev = prev_video_by_id.get(vid)
+    if prev:
+        print(f"[warn] using cached video stats for {vid}", file=sys.stderr)
+        return {
+            "id": vid,
+            "title": prev.get("title") or seed.get("title") or "",
+            "url": prev.get("url") or f"https://www.youtube.com/shorts/{vid}",
+            "views": max(int(prev.get("views") or 0), int(seed.get("compact_views") or 0)),
+            "likes": int(prev.get("likes") or 0),
+            "comments": int(prev.get("comments") or 0),
+            "duration_s": float(prev.get("duration_s") or 0),
+            "upload_date": prev.get("upload_date") or "",
+            "timestamp": int(prev.get("timestamp") or 0),
+            "thumbnail": prev.get("thumbnail") or seed.get("thumbnail") or f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+        }
+
+    if seed.get("title") or seed.get("compact_views"):
+        return {
+            "id": vid,
+            "title": seed.get("title") or "",
+            "url": f"https://www.youtube.com/shorts/{vid}",
+            "views": int(seed.get("compact_views") or 0),
+            "likes": 0,
+            "comments": 0,
+            "duration_s": 0.0,
+            "upload_date": "",
+            "timestamp": 0,
+            "thumbnail": seed.get("thumbnail") or f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+        }
+    return None
+
+
 def collect_youtube_channel(
     ch: dict[str, Any],
     overrides: dict[str, Any],
     concept_rules: list[dict[str, str]],
+    prev_ch: dict[str, Any] | None = None,
+    prev_videos: list[dict[str, Any]] | None = None,
+    prev_video_by_id: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     cid = ch["channel_id"]
-    subs, subs_src = fetch_yt_channel_subscribers(cid, ch["handle"])
-    vid_ids = fetch_yt_short_ids(cid)
+    prev_video_by_id = prev_video_by_id or {}
+    prev_videos = prev_videos or []
+
+    subs, subs_src, seeds, fetch_ok = fetch_yt_channel_shorts_html(cid, ch["handle"])
+    if not seeds and not fetch_ok:
+        vid_ids = fetch_yt_short_ids(cid)
+        seeds = [
+            {
+                "id": vid,
+                "title": "",
+                "url": f"https://www.youtube.com/shorts/{vid}",
+                "compact_views": 0,
+                "thumbnail": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+            }
+            for vid in vid_ids
+        ]
+        if subs_src == "unavailable":
+            subs, subs_src = fetch_yt_channel_subscribers(cid, ch["handle"])
+
+    if subs_src == "unavailable" and prev_ch and int(prev_ch.get("subscribers") or 0) > 0:
+        subs = int(prev_ch["subscribers"])
+        subs_src = "cached_fallback"
+        print(f"[warn] preserving cached subscribers ({subs}) for {ch['handle']}", file=sys.stderr)
+
     videos: list[dict[str, Any]] = []
-    if vid_ids:
+    if seeds:
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
-            results = list(ex.map(fetch_yt_video_detail, vid_ids))
+            results = list(ex.map(lambda s: _fetch_yt_video_with_fallback(s, prev_video_by_id), seeds))
         for item in results:
             if not item:
                 continue
@@ -228,6 +532,16 @@ def collect_youtube_channel(
                     "concept_label": c_label,
                 }
             )
+
+    collection_state = "ok" if videos else "awaiting_first_post"
+    if not videos and prev_videos:
+        videos = list(prev_videos)
+        collection_state = "cached_fallback"
+        print(
+            f"[warn] fresh scrape returned 0 videos for {ch['handle']}; keeping {len(videos)} cached videos",
+            file=sys.stderr,
+        )
+
     videos.sort(key=lambda v: (v["timestamp"], v["views"]), reverse=True)
     total_views = sum(v["views"] for v in videos)
     total_likes = sum(v["likes"] for v in videos)
@@ -237,7 +551,7 @@ def collect_youtube_channel(
 
     ch_summary = {
         **ch,
-        "collection_state": "ok" if videos else "awaiting_first_post",
+        "collection_state": collection_state,
         "subscribers": subs,
         "subscribers_source": subs_src,
         "total_views": total_views,
@@ -398,6 +712,19 @@ def main() -> int:
 
     overrides = load_json(OVERRIDES_PATH, {})
     history: list[dict[str, Any]] = load_json(HISTORY_PATH, [])
+    prev_metrics = load_json(METRICS_PATH, {})
+    prev_channels: dict[str, dict[str, Any]] = {
+        c["id"]: c for c in prev_metrics.get("channels", []) if isinstance(c, dict) and c.get("id")
+    }
+    prev_videos_by_ch: dict[str, list[dict[str, Any]]] = {}
+    prev_video_by_id: dict[str, dict[str, Any]] = {}
+    for pv in prev_metrics.get("videos", []):
+        if not isinstance(pv, dict) or not pv.get("id"):
+            continue
+        prev_video_by_id[pv["id"]] = pv
+        ck = pv.get("channel_id_key")
+        if ck:
+            prev_videos_by_ch.setdefault(ck, []).append(pv)
 
     channel_summaries: list[dict[str, Any]] = []
     all_videos: list[dict[str, Any]] = []
@@ -422,7 +749,14 @@ def main() -> int:
 
         if ch["platform"] == "youtube":
             print(f"[info] collecting YouTube {ch['handle']}...")
-            cs, vids = collect_youtube_channel(ch, overrides, concept_rules)
+            cs, vids = collect_youtube_channel(
+                ch,
+                overrides,
+                concept_rules,
+                prev_ch=prev_channels.get(ch["id"]),
+                prev_videos=prev_videos_by_ch.get(ch["id"], []),
+                prev_video_by_id=prev_video_by_id,
+            )
             channel_summaries.append(cs)
             all_videos.extend(vids)
         elif ch["platform"] == "instagram":
@@ -483,9 +817,13 @@ def main() -> int:
         "total_subs": total_subs,
         "by_channel": {c["id"]: {"views": c["total_views"], "subs": c["subscribers"]} for c in channel_summaries},
     }
-    history.append(snapshot)
-    history = history[-MAX_HISTORY_POINTS:]
-    HISTORY_PATH.write_text(json.dumps(history, ensure_ascii=False, indent=2), encoding="utf-8")
+    has_nonzero_history = any(int(h.get("total_views") or 0) > 0 for h in history)
+    if total_views == 0 and has_nonzero_history:
+        print("[warn] skipping zero-view snapshot to protect history.json", file=sys.stderr)
+    else:
+        history.append(snapshot)
+        history = history[-MAX_HISTORY_POINTS:]
+        HISTORY_PATH.write_text(json.dumps(history, ensure_ascii=False, indent=2), encoding="utf-8")
 
     top_video = all_videos[0] if all_videos else None
     payload = {
