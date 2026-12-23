@@ -216,9 +216,143 @@ def fetch_yt_channel_shorts_html(
     return last_subs[0], last_subs[1], [], False
 
 
+def _parse_clock_duration(raw: str | None) -> float:
+    if not raw:
+        return 0.0
+    parts = [p.strip() for p in str(raw).strip().split(":") if p.strip().isdigit()]
+    if not parts:
+        return 0.0
+    total = 0
+    for p in parts:
+        total = total * 60 + int(p)
+    return float(total)
+
+
+def _walk_long_videos(obj: Any, out: list[dict[str, Any]]) -> None:
+    if isinstance(obj, dict):
+        if "lockupViewModel" in obj and isinstance(obj["lockupViewModel"], dict):
+            lv = obj["lockupViewModel"]
+            vid = str(lv.get("contentId") or "").strip()
+            if vid:
+                meta = (lv.get("metadata") or {}).get("lockupMetadataViewModel") or {}
+                title = str((meta.get("title") or {}).get("content") or "").strip()
+                rows = ((meta.get("metadata") or {}).get("contentMetadataViewModel") or {}).get("metadataRows") or []
+                compact_views = 0
+                for row in rows:
+                    for part in row.get("metadataParts") or []:
+                        lbl = str(part.get("accessibilityLabel") or "")
+                        txt = str((part.get("text") or {}).get("content") or "")
+                        if re.search(r"\bNo views?\b", lbl, re.IGNORECASE):
+                            compact_views = 0
+                            break
+                        if re.search(r"views?", lbl, re.IGNORECASE) or (
+                            part.get("leadingIcon", {}).get("name") == "PLAY_ARROW_OUTLINED"
+                        ):
+                            pv = parse_compact_count(txt)
+                            if pv is not None:
+                                compact_views = pv
+                                break
+                dur_s = 0.0
+                img_vm = (lv.get("contentImage") or {}).get("thumbnailViewModel") or {}
+                for ov in img_vm.get("overlays") or []:
+                    badges = (ov.get("thumbnailBottomOverlayViewModel") or {}).get("badges") or []
+                    for b in badges:
+                        bt = str((b.get("thumbnailBadgeViewModel") or {}).get("text") or "").strip()
+                        if ":" in bt:
+                            dur_s = _parse_clock_duration(bt)
+                            break
+                sources = (img_vm.get("image") or {}).get("sources") or []
+                thumb = (
+                    sources[-1].get("url")
+                    if sources and isinstance(sources[-1], dict) and sources[-1].get("url")
+                    else f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+                )
+                out.append(
+                    {
+                        "id": vid,
+                        "title": title,
+                        "url": f"https://www.youtube.com/watch?v={vid}",
+                        "compact_views": int(compact_views),
+                        "duration_s": dur_s,
+                        "video_format": "long",
+                        "thumbnail": thumb,
+                    }
+                )
+        elif "videoRenderer" in obj and isinstance(obj["videoRenderer"], dict):
+            vr = obj["videoRenderer"]
+            vid = str(vr.get("videoId") or "").strip()
+            if vid:
+                t_runs = (vr.get("title") or {}).get("runs") or []
+                title = str(t_runs[0].get("text") or (vr.get("title") or {}).get("simpleText") or "").strip()
+                vc_txt = str(
+                    (vr.get("viewCountText") or {}).get("simpleText")
+                    or (vr.get("shortViewCountText") or {}).get("simpleText")
+                    or ""
+                )
+                compact_views = parse_compact_count(re.sub(r"\s*views?\s*", "", vc_txt, flags=re.IGNORECASE)) or 0
+                len_txt = str((vr.get("lengthText") or {}).get("simpleText") or "")
+                thumbs = (vr.get("thumbnail") or {}).get("thumbnails") or []
+                thumb = (
+                    thumbs[-1].get("url")
+                    if thumbs and isinstance(thumbs[-1], dict) and thumbs[-1].get("url")
+                    else f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+                )
+                out.append(
+                    {
+                        "id": vid,
+                        "title": title,
+                        "url": f"https://www.youtube.com/watch?v={vid}",
+                        "compact_views": int(compact_views),
+                        "duration_s": _parse_clock_duration(len_txt),
+                        "video_format": "long",
+                        "thumbnail": thumb,
+                    }
+                )
+        for v in obj.values():
+            _walk_long_videos(v, out)
+    elif isinstance(obj, list):
+        for v in obj:
+            _walk_long_videos(v, out)
+
+
+def fetch_yt_channel_videos_html(channel_id: str, handle: str) -> list[dict[str, Any]]:
+    urls = [
+        f"https://www.youtube.com/channel/{channel_id}/videos?hl=en",
+        f"https://www.youtube.com/{handle}/videos?hl=en",
+    ]
+    for url in urls:
+        try:
+            req = urllib.request.Request(url, headers=YT_HEADERS)
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                html = resp.read().decode("utf-8", errors="ignore")
+        except Exception:
+            continue
+        data = _extract_json_after(html, r"var ytInitialData\s*=\s*(\{)")
+        if not data:
+            continue
+        raw: list[dict[str, Any]] = []
+        _walk_long_videos(data, raw)
+        seen: set[str] = set()
+        seeds: list[dict[str, Any]] = []
+        for item in raw:
+            vid = item["id"]
+            if not vid or vid in seen:
+                continue
+            seen.add(vid)
+            seeds.append(item)
+            if len(seeds) >= 10:
+                break
+        if seeds:
+            return seeds
+        return []
+    return []
+
+
 def fetch_yt_video_detail_html(seed_item: dict[str, Any]) -> dict[str, Any] | None:
     vid = seed_item["id"]
-    url = f"https://www.youtube.com/shorts/{vid}?hl=en"
+    is_long = seed_item.get("video_format") == "long"
+    url = f"https://www.youtube.com/watch?v={vid}&hl=en" if is_long else f"https://www.youtube.com/shorts/{vid}?hl=en"
+    public_url = f"https://www.youtube.com/watch?v={vid}" if is_long else f"https://www.youtube.com/shorts/{vid}"
     try:
         req = urllib.request.Request(url, headers=YT_HEADERS)
         with urllib.request.urlopen(req, timeout=15) as resp:
@@ -232,7 +366,7 @@ def fetch_yt_video_detail_html(seed_item: dict[str, Any]) -> dict[str, Any] | No
     mf = ((player or {}).get("microformat") or {}).get("playerMicroformatRenderer") or {}
 
     title = vd.get("title") or seed_item.get("title") or ""
-    duration_s = round(float(vd.get("lengthSeconds") or 0), 1)
+    duration_s = round(float(vd.get("lengthSeconds") or seed_item.get("duration_s") or 0), 1)
     upload_date = ""
     timestamp = 0
     raw_date = mf.get("publishDate") or mf.get("uploadDate") or ""
@@ -243,16 +377,35 @@ def fetch_yt_video_detail_html(seed_item: dict[str, Any]) -> dict[str, Any] | No
             upload_date = parsed_dt.astimezone(HKT).strftime("%Y%m%d")
         except Exception:
             upload_date = re.sub(r"[^0-9]", "", raw_date)[:8]
+    if timestamp == 0:
+        md = re.search(r'"dateText"\s*:\s*\{"simpleText"\s*:\s*"([^"]+)"\}', html)
+        if md:
+            try:
+                parsed_d = dt.datetime.strptime(md.group(1).strip(), "%b %d, %Y").replace(tzinfo=HKT)
+                timestamp = int(parsed_d.timestamp())
+                upload_date = parsed_d.strftime("%Y%m%d")
+            except Exception:
+                pass
 
-    # Exact views priority: 1) viewCountFactoidRenderer, 2) videoDetails.viewCount, 3) seed compact_views
+    # Exact views priority: 1) viewCountFactoidRenderer, 2) videoViewCountRenderer, 3) videoDetails.viewCount, 4) seed compact_views
     views = 0
     mv_fact = re.search(
-        r'"viewCountFactoidRenderer"\s*:\s*\{.{0,300}?"accessibilityText"\s*:\s*"([0-9,]+)\s+views?"',
+        r'"viewCountFactoidRenderer"\s*:\s*\{.{0,300}?"accessibilityText"\s*:\s*"([^"]+)"',
         html,
         re.IGNORECASE | re.DOTALL,
     )
     if mv_fact:
-        views = int(mv_fact.group(1).replace(",", ""))
+        atxt = mv_fact.group(1).strip()
+        if re.search(r"\bno views?\b", atxt, re.IGNORECASE):
+            views = 0
+        else:
+            mn = re.search(r"([0-9,]+)\s+views?", atxt, re.IGNORECASE)
+            if mn:
+                views = int(mn.group(1).replace(",", ""))
+    if views == 0:
+        msv = re.search(r'"videoViewCountRenderer"\s*:\s*\{.{0,250}?"simpleText"\s*:\s*"([0-9,]+)\s+views?"', html, re.IGNORECASE | re.DOTALL)
+        if msv:
+            views = int(msv.group(1).replace(",", ""))
     if views == 0:
         raw_vc = vd.get("viewCount")
         if raw_vc is not None and str(raw_vc).isdigit() and int(raw_vc) > 0:
@@ -276,15 +429,15 @@ def fetch_yt_video_detail_html(seed_item: dict[str, Any]) -> dict[str, Any] | No
         elif re.search(r'"accessibilityText"\s*:\s*"No likes"', html, re.IGNORECASE):
             likes = 0
 
-    # Exact comments priority: 1) contextualInfo.runs[0].text, 2) commentCount.simpleText, 3) last View N comments
+    # Exact comments priority: 1) explicit commentCount.simpleText, 2) contextualInfo (only when views > 0 to avoid sidebar leaks on 0-view brand-new videos)
     comments = 0
-    mc_ctx = re.search(r'"contextualInfo"\s*:\s*\{\s*"runs"\s*:\s*\[\s*\{\s*"text"\s*:\s*"([0-9.,KMB]+)"', html)
-    if mc_ctx:
-        comments = parse_compact_count(mc_ctx.group(1)) or 0
-    else:
-        mc2 = re.search(r'"commentCount"\s*:\s*\{"simpleText"\s*:\s*"([^"]+)"', html)
-        if mc2:
-            comments = parse_compact_count(mc2.group(1)) or 0
+    mc2 = re.search(r'"commentCount"\s*:\s*\{"simpleText"\s*:\s*"([^"]+)"', html)
+    if mc2:
+        comments = parse_compact_count(mc2.group(1)) or 0
+    elif views > 0:
+        mc_ctx = re.search(r'"contextualInfo"\s*:\s*\{"runs"\s*:\s*\[\s*\{\s*"text"\s*:\s*"([0-9.,KMB]+)"', html)
+        if mc_ctx:
+            comments = parse_compact_count(mc_ctx.group(1)) or 0
         else:
             all_vc = re.findall(r"View\s+([0-9,]+)\s+comments?", html, re.IGNORECASE)
             if all_vc:
@@ -293,7 +446,8 @@ def fetch_yt_video_detail_html(seed_item: dict[str, Any]) -> dict[str, Any] | No
     return {
         "id": vid,
         "title": title,
-        "url": f"https://www.youtube.com/shorts/{vid}",
+        "url": public_url,
+        "video_format": "long" if is_long else "short",
         "views": views,
         "likes": likes,
         "comments": comments,
@@ -479,6 +633,8 @@ def collect_youtube_channel(
     prev_videos = prev_videos or []
 
     subs, subs_src, seeds, fetch_ok = fetch_yt_channel_shorts_html(cid, ch["handle"])
+    for s in seeds:
+        s.setdefault("video_format", "short")
     if not seeds and not fetch_ok:
         vid_ids = fetch_yt_short_ids(cid)
         seeds = [
@@ -486,6 +642,7 @@ def collect_youtube_channel(
                 "id": vid,
                 "title": "",
                 "url": f"https://www.youtube.com/shorts/{vid}",
+                "video_format": "short",
                 "compact_views": 0,
                 "thumbnail": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
             }
@@ -493,6 +650,14 @@ def collect_youtube_channel(
         ]
         if subs_src == "unavailable":
             subs, subs_src = fetch_yt_channel_subscribers(cid, ch["handle"])
+
+    # Also pull horizontal long-form videos from /videos (deduped against Shorts)
+    long_seeds = fetch_yt_channel_videos_html(cid, ch["handle"])
+    seen_ids = {s["id"] for s in seeds}
+    for ls in long_seeds:
+        if ls["id"] not in seen_ids:
+            seen_ids.add(ls["id"])
+            seeds.append(ls)
 
     if subs_src == "unavailable" and prev_ch and int(prev_ch.get("subscribers") or 0) > 0:
         subs = int(prev_ch["subscribers"])
@@ -1035,7 +1200,7 @@ def main() -> int:
                     "text": f"{v['flag']} 續看率偏低 ({v['viewed_pct']}%)：{v['concept_label']}",
                 }
             )
-        elif v.get("platform") == "youtube" and age_h >= 6 and v["views"] < 200:
+        elif v.get("platform") == "youtube" and v.get("video_format", "short") == "short" and age_h >= 6 and v["views"] < 200:
             alerts.append(
                 {
                     "level": "amber",

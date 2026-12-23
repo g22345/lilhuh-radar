@@ -138,6 +138,15 @@
     { "key": "omw_shorter_legs", "label": "講 OMW 縮腳", "pattern": "legs.*shorter|piernas.*encog|足が短|腿變短|縮腳" },
     { "key": "xmas_santa", "label": "唔瞓捉聖誕老人", "pattern": "catch santa|atrapar a santa|サンタ|聖誕老人" },
     { "key": "xmas_cookies", "label": "食晒聖誕曲奇", "pattern": "cookies|galletas|クッキー|曲奇|餅乾" },
+    { "key": "jp_wrong_name", "label": "叫錯名 10 年變社長", "pattern": "名前を間違え|叫錯名|wrong name" },
+    { "key": "jp_bow_duel", "label": "同保安鬥鞠躬", "pattern": "おじぎ|鞠躬|bow.*guard" },
+    { "key": "jp_last_train", "label": "日日錯過尾班車", "pattern": "終電|尾班車|last train" },
+    { "key": "es_gas_truck", "label": "日日錯過煤氣車", "pattern": "cami[oó]n del gas|煤氣車" },
+    { "key": "jp_honne", "label": "本音世界只有建前", "pattern": "本音.*建前" },
+    { "key": "jp_shako", "label": "社交辞令全部成真", "pattern": "社交辞令" },
+    { "key": "jp_elevator", "label": "長撳𨋢「開」落唔到", "pattern": "エレベーター.*開" },
+    { "key": "jp_nengajo", "label": "互寄 25 年唔識對方賀年卡", "pattern": "年賀状" },
+    { "key": "jp_snooze", "label": "體內開 9 分鐘貪睡會議", "pattern": "二度寝.*会議" },
     { "key": "other_gravity_foot", "label": "其他腦洞實驗", "pattern": "gravity|gravedad|重力|foot|shrink|pie|足|縮" }
   ]
 }
