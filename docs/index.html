@@ -818,8 +818,10 @@
       const channels = currentData.channels || [];
       $("channel-grid").innerHTML = channels.map((c) => {
         const isPlanned = c.status === "planned";
-        const tag = isPlanned ? "div" : "a";
-        const href = !isPlanned && c.url ? `href="${esc(c.url)}" target="_blank" rel="noopener"` : "";
+        const isDisabled = c.status === "disabled";
+        const isInactive = isPlanned || isDisabled;
+        const tag = isInactive ? "div" : "a";
+        const href = !isInactive && c.url ? `href="${esc(c.url)}" target="_blank" rel="noopener"` : "";
         const platLabel = c.platform === "youtube" ? "YouTube" : c.platform === "instagram" ? "Instagram" : c.platform === "x" ? "X" : "TikTok";
         const noteLine = c.note
           ? `<div class="ch-note">${esc(c.note)}</div>`
@@ -827,7 +829,7 @@
             ? `<div class="ch-note">✅ 頻道就緒，等待首條影片上架</div>`
             : "";
         return `
-          <${tag} class="ch-card ${isPlanned ? "planned" : ""}" ${href}>
+          <${tag} class="ch-card ${isInactive ? "planned" : ""}" ${href}>
             <div class="ch-top">
               <div class="ch-id">
                 <span class="ch-flag">${esc(c.flag)}</span>
@@ -838,7 +840,7 @@
               </div>
               <span class="plat-tag plat-${esc(c.platform)}">${platLabel}</span>
             </div>
-            ${isPlanned ? `<div class="ch-note">預留槽位 — 開號後喺設定檔啟用即自動上榜</div>` : `
+            ${isDisabled ? `<div class="ch-note">⛔ 已停用 — ${esc(c.note || "帳號已停用")}</div>` : isPlanned ? `<div class="ch-note">預留槽位 — 開號後喺設定檔啟用即自動上榜</div>` : `
               <div class="ch-stats">
                 <div>
                   <div class="ch-stat-label">總播放</div>
