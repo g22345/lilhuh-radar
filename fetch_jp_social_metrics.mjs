@@ -16,6 +16,7 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(ROOT, "data");
 const IG_CACHE_PATH = path.join(DATA_DIR, "ig_public_cache.json");
 const SOCIAL_CACHE_PATH = path.join(DATA_DIR, "social_cache.json");
+const CHANNELS_PATH = path.join(ROOT, "channels.json");
 
 const PROFILE_ID = "Profile 8";
 const IG_KEY = "ig_jp_moshimo";
@@ -57,6 +58,13 @@ function parseCompactCount(raw) {
 
 const existingIg = loadJson(IG_CACHE_PATH, {});
 const existingSocial = loadJson(SOCIAL_CACHE_PATH, {});
+const channelsCfg = loadJson(CHANNELS_PATH, { channels: [] }).channels || [];
+const igActive = channelsCfg.some((c) => c.id === IG_KEY && c.status === "active");
+const xActive = channelsCfg.some((c) => c.id === X_KEY && c.status === "active");
+if (!igActive && !xActive) {
+  console.log("[info] JP IG and X both inactive; skipping Ego refresh");
+  process.exit(0);
+}
 const prevIgVideos = Array.isArray(existingIg[IG_KEY]?.videos) ? existingIg[IG_KEY].videos : [];
 const prevIgById = Object.fromEntries(prevIgVideos.map((v) => [v.id, v]));
 const prevTweetIds = Array.isArray(existingSocial[X_KEY]?.tweet_ids) ? existingSocial[X_KEY].tweet_ids : [];
@@ -66,6 +74,8 @@ const PROFILE_ID = ${JSON.stringify(PROFILE_ID)};
 const SPACE_NAME = ${JSON.stringify(SPACE_NAME)};
 const IG_HANDLE = ${JSON.stringify(IG_HANDLE)};
 const X_HANDLE = ${JSON.stringify(X_HANDLE)};
+const IG_ACTIVE = ${JSON.stringify(igActive)};
+const X_ACTIVE = ${JSON.stringify(xActive)};
 const MAX_IG_REELS_DETAIL = ${JSON.stringify(MAX_IG_REELS_DETAIL)};
 
 const existing = (await listTaskSpaces()).find((s) => s.name === SPACE_NAME);
@@ -80,8 +90,8 @@ const out = { ig: null, x: null, errors: [] };
 try {
   const page = task.page("p1");
 
-  // 1. Japan Instagram (@moshimokun3d)
-  try {
+  // 1. Japan Instagram (@moshimokun3d) — only when active in channels.json
+  if (IG_ACTIVE) try {
     await page.goto("https://www.instagram.com/" + IG_HANDLE + "/reels/");
     await page.waitForLoadState("networkidle").catch(() => {});
     await page.waitForTimeout(2000);
@@ -189,7 +199,7 @@ try {
   }
 
   // 2. Japan X (@MoshimoKun3D)
-  try {
+  if (X_ACTIVE) try {
     await page.goto("https://x.com/" + X_HANDLE);
     await page.waitForLoadState("networkidle").catch(() => {});
     await page.waitForTimeout(2000);

@@ -1114,12 +1114,13 @@ def main() -> int:
 
     for ch in channels_cfg:
         if ch.get("status") != "active":
+            st = ch.get("status") or "planned"
             channel_summaries.append(
                 {
                     **ch,
-                    "collection_state": "planned",
+                    "collection_state": st,
                     "subscribers": 0,
-                    "subscribers_source": "planned",
+                    "subscribers_source": st,
                     "total_views": 0,
                     "total_likes": 0,
                     "total_comments": 0,
